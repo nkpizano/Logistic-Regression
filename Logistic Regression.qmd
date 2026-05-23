@@ -1,0 +1,342 @@
+---
+title: "Logistic Regression"
+author: "Netasha K Pizano"
+format: 
+  html:
+    toc: true
+    toc-depth: 2
+    toc-location: right
+  
+editor: visual
+---
+
+## Overview 
+
+In the following, lab we review logistic regression (logit model) and apply the technique to investigate the relationship between graduating within 5 years and near-peer relationships. We will review assumptions, distinguish between simple linear regression, and provide guidelines on how to write-up findings. 
+
+## Logistic Regression
+
+- Logistics regression aims to relate one or more explanatory variables to a dichotomous response variable.
+
+- Estimates the chance of an outcome given one or more explanatory variables, because the outcome is binomial response.  
+
+- We are going to use the logarithm of chance using the following regression formula: 
+
+$$log(\frac{\pi}{1-\pi})=\beta_0 + \beta_1+\beta_2+...\beta_j$$
+
+where $\pi$ is the probability of an event. 
+
+## Odds versus Probabilities 
+- We have a ratio between the probability a favorable event and probability against that event occurring. This is also known as odds.
+
+- Odds represent the number of chances that an event occurs compared to the number of chances that it does not occur. In other words, odds compare the number of successful outcomes to the number of unsuccessful outcomes (failures). Odds compare the number of successes to the number of failures.
+
+- Odds differ from probabilities.
+
+- Probabilities describe likely an event will occur. We compare the number of times an event occurs to the total number or all of the outcomes. 
+
+- We can calculate a probability from odds.
+
+  - exponentiate the log-odds (this would just give us the odds)
+  - $$\frac{odds}{1+odds}$$
+  
+- You can interpret your logistic regression findings either by converting to odds or probabilities 
+
+## Log of Odds
+
+- We take the log of the odds, this is also known as logit. 
+
+  -  Odds are skewed, nonlinear, and range from 0 to infinity
+
+- We transform the odd range to negative and positive infinity. This will help model a linear equation (line).
+
+## Research questions and Hypotheses
+
+- How one or more explanatory variables relate or influence a binary categorical response variable. 
+
+- Explanatory variables can be categorical or continuous. 
+
+- Are graduate students who report stronger near-peer support more likely to complete their Ph.D. in 5 years or less?
+
+$$log(\frac{\pi}{1-\pi})_{5 years}=\beta_0 + \beta X_{nearpeersupport}+\beta_{mentoring}+ \beta_{confidence}+\beta_{genstatus}$$
+
+Null hypotheses: Predictors do not significantly relate to the log odds of completing graduate degree in 5 years. 
+
+$$H_0: \beta_{nearpeersupport}=\beta_{mentoring}= \beta_{confidence}=\beta_{genstatus} = 0$$
+
+Alternative hypotheses: Predictors significantly relate to the log odds of completing graduate degree in 5 years. 
+
+$$H_0: \beta_{j}=1$$
+
+## Logistic Regression Assumptions 
+
+- Independent observations 
+- Absence of multicollinearity 
+- Linearity between continuous explanatory and log odds
+- Absence of outliers 
+
+## Pseudo R2 Values
+
+- Since we have a dichotomous response variable we cannot use $R^2$, as the amount of variance explained. 
+
+- We need to use Pseudo $R^2$ to determine how well a model is fitting  
+  - We compare the fitted model to an intercept-only model
+  
+  - Does the fitted model with explanatory variables significantly improve the prediction of the response variable compared to not estimating a model with explanatory variables?
+  
+- There are several types of Pseudo $R^2$
+  - McFadden's Log Likelihood ratio test (Most common)
+    - any values above .13 suggest a strong fit.
+    - any values between 02 – .13 suggest a moderate fit 
+  - Cox & Snell
+  - Nagelkerke
+
+## Packages 
+
+```{r}
+#| messages: FALSE
+#| warning: FALSE
+
+# The tidyverse package is my favorite packge, technically its a collection of packages  used for data cleaning, manipulation, visualization, and data wrangling.
+library(tidyverse)
+
+# The broom package converts statistical model output into tidy data frames. This makes regression results easier to read, summarize, and export.
+library(broom)
+
+# The car package (Companion to Applied Regression)provides functions for regression diagnostics and assumption checking. I use it to assess multicollinearity,
+#install.packages
+library(car)
+
+
+# In logistic regression, we commonly use it to compute pseudo R-squared values, such as McFadden’s R², Cox & Snell R², and Nagelkerke R².
+#install.packages("pscl")
+library(pscl)
+```
+
+```{r}
+#| echo: FALSE
+
+#this is me setting the seed to 123
+set.seed(123)
+#this is me setting the sample to 300
+n <- 300
+
+# Create a tibble (data frame) containing simulated college student data
+
+college_data <- tibble(
+  # Simulate students' perceived near-peer support scores
+  # using a normal distribution with
+  # - average (mean) = 3.5
+  # - standard deviation = 0.8
+  near_peer_support = rnorm(n, mean = 3.5, sd = 0.8),
+  # Simulate first-generation college student status
+  # using a binomial distribution:
+  # - 1 = first-generation student
+  # - 0 = not first-generation
+  # - probability of being first-generation = 45%
+  first_gen = rbinom(n, 1, 0.45),
+  # Simulate the number of mentoring hours students receive
+  # using a Poisson distribution with an average of 3 hours
+  mentoring_hours = rpois(n, lambda = 3),
+  # Simulate students' academic confidence scores
+  # using a normal distribution with:
+  # - average (mean) = 3.2
+  # - standard deviation = 0.7
+  academic_confidence = rnorm(n, mean = 3.2, sd = 0.7)
+)
+# Modify variables so values remain within realistic scale ranges
+college_data <- college_data %>%
+  mutate(
+    # Restrict near-peer support scores to range from 1 to 5
+    # pmax() prevents values below 1
+    # pmin() prevents values above 5
+    near_peer_support = pmin(pmax(near_peer_support, 1), 5),
+    # Restrict academic confidence scores to range from 1 to 5
+    academic_confidence = pmin(pmax(academic_confidence, 1), 5)
+  )
+college_data <- college_data %>%
+  mutate(
+    logit_p = -4 +
+      0.85 * near_peer_support +
+      0.25 * mentoring_hours +
+      0.70 * academic_confidence -
+      0.30 * first_gen,
+    probability = exp(logit_p) / (1 + exp(logit_p)),
+    FiveorLess = rbinom(n, 1, probability)
+  )
+#this is my writing the dataset
+write.csv(college_data, "college_data.csv")
+```
+
+## Read in the Data 
+
+```{r}
+# Read the data using read_csv
+college_df= read_csv("college_data.csv")
+```
+
+## Explore the data 
+- View data prior to running an descriptive statistics 
+  - get a quick look to see if you see anything seems amiss 
+- Explore the data using code to get a more formal understanding
+  - use table to determine frequency of success/failures
+  - then using group_by describe the explanatory variables by success and failure 
+
+```{r}
+#this is me using the table function to view how many students
+table(college_data$FiveorLess)
+
+# in the college data set group by the outcome variable an summarise using means to describe the explanatory variables 
+college_data %>%
+  group_by( FiveorLess) %>%
+  summarise(
+    mean_support = mean(near_peer_support),
+    mean_confidence = mean(academic_confidence),
+    mean_hours = mean(mentoring_hours)
+
+  )
+```
+
+# Run a Lostic Regression 
+
+- Use the glm function to run a logistics regression will all exploratory variables present.
+  - we do not use lm because we are no longer interested in predicting linearly in continuous response variable
+  - with glm we specify that we want to use a binomial distribution using the family =, for the family of distriubtion to predict the outcome by the explanatory variable 
+  - the outcome will be log-odds, or logit, because of the logit link function 
+
+```{r}
+#use the glm to run a logistic regression using the family=
+Model_1 <- glm(
+  FiveorLess ~ near_peer_support + first_gen + mentoring_hours + academic_confidence,
+  data = college_data,
+  family = binomial
+)
+summary(Model_1)
+```
+## convert logits to odds using broom package
+
+```{r}
+#I will use the tidy function from the broom package using the exponentiation argument equal to true and ask for confidence internals
+tidy(Model_1,
+     exponentiate = TRUE,
+     conf.int = TRUE)
+```
+
+- For every one-unit increase in near-peer support, the odds of completing a degree in 5 years is multiplied by 1.79, holding the other variables constant. In other words, odds increased significantly by 79% 
+
+- For every one-unit increase in  mentoring hours, the odds of completing a degree in 5 years is multiplied by 1.32, holding the other variables constant. In other words, odds increased by 32%. 
+
+- For every one-unit increase in  academic confidence, the odds of completing a degree in 5 years is multiplied by 2.00, holding the other variables constant. In other words, odds increased by 100%. 
+
+## Assumptions 
+
+### Multicollinearity 
+
+- Variance inflation factors (IVF) examines the residual or variance — of the estimated coefficients inflated when multicollinearity is present. 
+
+-  "VIF of 1 means that there is no correlation among the explanatory variable and the remaining variables, and hence the variance of a regression coefficient is not inflated at all. The general rule of thumb is that VIFs exceeding 4 warrant further investigation, while VIFs exceeding 10 are signs of serious multicollinearity requiring correction." Penn State Statistics Department
+
+```{r}
+# use the vif function to determine if multicollinearity exists 
+vif(Model_1)
+```
+
+- The VIF suggests that multicollinearity is not present 
+
+### Outliers 
+```{r}
+#use the cook.distance function to get your 
+cooksd <- cooks.distance(Model_1)
+
+#plot cooks distance 
+plot(cooksd,
+     type = "h",
+     main = "Cook's Distance",
+     ylab = "Cook's Distance")
+
+```
+
+- A rule of thumb: if any observations or case are above 4 it suggests that the case may be influential and should be further evaluated. 
+
+### Assumptions of Linearity between Continuous Predictors and log Odds
+
+- Use Box-Tidwell test to evaluate the assumption 
+  - Tests whether adding a non-linear transformation improve the model by creating an interaction term between the log odds coefficient and the explanatory variable itself. 
+  - If the Box-Tidwell test is significant, the test suggests that the relationship is non-linear and that the assumption is not met. 
+  
+```{r}
+college_data <- college_data %>%
+  mutate(
+    interaction_support =
+      near_peer_support *
+      log(near_peer_support)
+  )
+
+linearity_model <- glm(
+  FiveorLess ~
+    near_peer_support +
+    interaction_support +
+    mentoring_hours +
+    academic_confidence +
+    first_gen,
+  data = college_data,
+  family = binomial
+
+)
+summary(linearity_model)
+```
+  
+```{r}
+college_data <- college_data %>%
+  mutate(
+    interaction_mentoring =
+      mentoring_hours *
+      log(mentoring_hours)
+  )
+
+linearity_model_2 <- glm(
+  FiveorLess ~
+    near_peer_support +
+    mentoring_hours +
+    interaction_mentoring+
+    academic_confidence +
+    first_gen,
+  data = college_data,
+  family = binomial
+
+)
+summary(linearity_model_2)
+```
+
+```{r}
+college_data <- college_data %>%
+  mutate(
+    interaction_academic_confidence =
+      academic_confidence *
+      log(academic_confidence)
+  )
+
+linearity_model_3 <- glm(
+  FiveorLess ~
+    near_peer_support +
+    mentoring_hours +
+    academic_confidence +
+    interaction_academic_confidence +
+    first_gen,
+  data = college_data,
+  family = binomial
+
+)
+summary(linearity_model_3)
+```
+
+- All test appear to be non-significant suggests that the linearity assumption has been met. 
+
+## Psuedo R2
+
+```{r}
+#this is me checking the R2 using the pscl package
+pR2(Model_1)
+```
+
+- The model appears to fit the data modestly with a McFadden's $R^2 = .09$
